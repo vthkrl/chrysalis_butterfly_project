@@ -1,0 +1,20 @@
+Feedback for Final Project Abstract
+Submission Feedback
+	
+Overall Feedback
+	
+
+Good work. 
+
+A couple of comments below.
+- None of the four views compares years, and no climate data is included, so the design can't yet show a climate-driven shift. (-2)
+- "A novel problem" isn't supported. Butterfly phenology is well studied, and the abstract doesn't say what this visualization adds to that work. (-2)|
+- Cover page is missing the date, course section and instructor. (-1)
+
+Notes for the final:
+- Add the time dimension your question needs by comparing each species' calendar across years or against temperature.
+- Give the prototype and your slides a subtitle that names the data and the goal.
+- The literature survey will require citations. Back up "studies have shown" with the studies themselves, and use them to show what your visualization adds.
+Score
+	
+95 / 100 - A

@@ -1,0 +1,11 @@
+{
+  "west": -128,
+  "east": -64,
+  "south": 24.5,
+  "north": 58,
+  "projection": "equidistant cylindrical",
+  "standardParallel": 41.25,
+  "width": 1600,
+  "height": 1114,
+  "source": "Natural Earth 1:50m (public domain)"
+}
