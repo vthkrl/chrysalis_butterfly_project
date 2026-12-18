@@ -7,7 +7,6 @@ import SpeciesCard from './views/SpeciesCard.jsx';
 import LifeCycleCalendar from './views/LifeCycleCalendar.jsx';
 import LatitudeView from './views/LatitudeView.jsx';
 import YearsView from './views/YearsView.jsx';
-import About from './views/About.jsx';
 import SectionNav from './SectionNav.jsx';
 
 const detailCache = new Map();
@@ -91,7 +90,7 @@ export default function App() {
             When eggs, caterpillars, chrysalises and adults of {species.length} butterfly species appear in the US and Canada,
             from iNaturalist records {meta.years[0]} to {meta.years[1]}, and how those dates move with spring temperature.
           </p>
-          <div className="byline">Vikrant Thakral · CS-GY 6313 Information Visualization, Fall 2026 · <a href="#about">Notes and sources</a></div>
+          <div className="byline">Vikrant Thakral · CS-GY 6313 Information Visualization, Fall 2026</div>
         </header>
 
         <StoryPanel data={data} species={species} mode={mode} stage={stage} P={P} />
@@ -178,7 +177,6 @@ export default function App() {
           </section>
         </div>
 
-        <About meta={meta} species={species} />
         <footer className="foot">
           <span>Data: iNaturalist, LepTraits 1.0, ERA5 (Open-Meteo). Built {meta.generated}.</span>
           <button className="linkbtn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>

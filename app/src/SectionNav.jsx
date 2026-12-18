@@ -8,7 +8,6 @@ const SECTIONS = [
   { id: 'calendar', label: 'The year, species by species' },
   { id: 'latitude', label: 'North to south' },
   { id: 'years', label: 'Year by year' },
-  { id: 'about', label: 'Notes and sources' },
 ];
 
 // the "Sections" menu in the bottom right

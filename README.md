@@ -85,4 +85,4 @@ data/cache/ per-request iNaturalist cache (not in the repo)
 app/        React + D3 (Vite). public/data/ holds the built JSON
 ```
 
-Methods, limitations and references are in the app's “Notes and sources” section.
+Methods, limitations and references are in the project report.

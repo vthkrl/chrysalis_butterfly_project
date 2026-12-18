@@ -164,13 +164,6 @@ table.data tbody tr:hover { background: var(--hover); }
 table.data tbody tr.sel td { font-weight: 600; }
 .table-wrap { max-height: 420px; overflow: auto; }
 
-/* notes & sources */
-.about { padding: 18px 0; columns: 2 420px; column-gap: 40px; }
-.about h2 { font-family: var(--serif); font-size: 21px; font-weight: 400; margin: 0 0 4px; column-span: all; }
-.about h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; break-after: avoid; }
-.about p, .about li { color: var(--text-secondary); }
-.about ul, .about ol { padding-left: 18px; }
-.about ol.refs li { margin-bottom: 4px; }
 footer.foot { display: flex; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--text-muted); font-size: 12px; }
 .note { color: var(--text-muted); font-size: 12.5px; }
 
