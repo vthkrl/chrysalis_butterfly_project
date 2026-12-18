@@ -1,0 +1,30 @@
+# dependencies and build output
+node_modules/
+app/dist/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# iNaturalist request cache and fetch logs (large, rebuilt by fetch_inat.py)
+data/cache/
+*.log
+
+# course files, drafts and grades (not part of the code)
+docs/
+*.docx
+~$*
+~WRL*.tmp
+*.tmp
+feedback.txt
+Final Project - Information Visualization - NYU.htm
+Final Project - Information Visualization - NYU_files/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env

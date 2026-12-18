@@ -17,7 +17,7 @@ export default function TraitScatter({ species, filteredIds, brushIds, setBrushI
   const [showTable, setShowTable] = useState(false);
   const brushRef = useRef(null);
   const svgRef = useRef(null);
-  const height = 400;
+  const height = 540;
   const m = { t: 10, r: 16, b: 40, l: 116 };
   const M = METRICS[colorBy];
   const color = shiftColorScale(P, M.maxAbs);
@@ -45,9 +45,9 @@ export default function TraitScatter({ species, filteredIds, brushIds, setBrushI
     return p;
   };
 
-  // d3 brush: drag a rectangle to filter every other view to those species
+  // brushing filters the other views
   useEffect(() => {
-    if (showTable || !brushRef.current) return undefined;   // the chart is not mounted while the table is shown
+    if (showTable || !brushRef.current) return undefined;   // table view, no chart
     const g = d3.select(brushRef.current);
     const brush = d3.brush().extent([[m.l, m.t], [width - m.r, height - m.b]])
       .on('end', (event) => {
@@ -120,7 +120,8 @@ export default function TraitScatter({ species, filteredIds, brushIds, setBrushI
           </linearGradient></defs><rect width={140} height={10} fill={`url(#${gradId})`} /></svg>
           <span>{fmtSigned(M.maxAbs, 0)} later ({M.unit})</span>
         </span>
-        <span><span className="sw" style={{ background: P.nodata }} />too few {STAGE_SHORT[stage].toLowerCase()} records</span>
+        <span><span className="sw" style={{ background: P.nodata }} />too few {STAGE_SHORT[stage].toLowerCase()} records per year
+          to measure ({placed.filter((p) => !metric(p.s, mode, stage, colorBy)).length} of {placed.length} species)</span>
         <span className="note">{M.help}</span>
       </div>
 

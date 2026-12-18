@@ -1,17 +1,6 @@
-/**
- * Render a scale-accurate PNG of temperate North America for the latitude view.
- *
- * Projection: equidistant cylindrical (plate carrée) with standard parallel PHI0.
- *   x = (lon - WEST) * cos(PHI0),  y = NORTH - lat
- * so latitude is linear on the y-axis and degrees of latitude and longitude have
- * true relative length at PHI0. The app places the image with a linear latitude
- * scale, so latitude-band boundaries line up exactly with the map.
- *
- * Input : data/raw/naturalearth/*.geojson (Natural Earth 1:50m, public domain)
- * Output: public/map/north_america_{light,dark}.png and north_america.json (bounds)
- *
- * Run: node scripts/make_map.mjs   (from app/)
- */
+// Draws the North America map pngs used in the latitude view, from the Natural Earth
+// geojson in data/raw/naturalearth. Equidistant cylindrical projection so latitude is
+// linear in y. Run from app/: node scripts/make_map.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +13,7 @@ const OUT = path.resolve(here, '../public/map');
 
 export const BOUNDS = { west: -128, east: -64, south: 24.5, north: 58 };
 const PHI0 = 41.25;                       // mid-latitude of the window
-const WIDTH = 1600;                       // px (2x for sharp rendering)
+const WIDTH = 1600;                       // px, 2x so it's sharp
 const k = Math.cos((PHI0 * Math.PI) / 180);
 const spanX = (BOUNDS.east - BOUNDS.west) * k;
 const spanY = BOUNDS.north - BOUNDS.south;

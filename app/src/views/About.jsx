@@ -31,7 +31,7 @@ export default function About({ meta, species }) {
 
       <h3>Metrics</h3>
       <ul>
-        <li><b>Onset</b> and <b>peak</b>: day of year by which 10% and 50% of a year’s records of a stage were made (interpolated from weekly bins),
+        <li><b>Onset</b> and <b>median date</b>: day of year by which 10% and 50% of a year’s records of a stage were made (interpolated from weekly bins),
           computed only where a species × stage × band × year has ≥ {meta.minN} records.</li>
         <li><b>Temperature sensitivity</b> (days per °C): least-squares slope of onset against spring anomaly, after centring both within each latitude band
           (band fixed effects), pooled across bands. This means a shift in where people observe cannot pose as a change in timing. At least {meta.minYears} band-years are required.
@@ -55,8 +55,9 @@ export default function About({ meta, species }) {
       <h3>Visualization design</h3>
       <p>Four coordinated views [9] follow “overview first, zoom and filter, then details on demand” [10]: a trait scatter (overview + brushing), a
         species × week calendar (comparison across species), latitude and year small multiples (comparison within a species), and a detail card.
-        Built with React and D3 [11]. Every colour set was checked with a colour-vision-deficiency simulator: one hue per life stage (ochre, green, sky blue, violet),
-        and an orange to blue diverging scale where orange means <em>earlier</em> or <em>warmer</em> and blue means later or cooler.</p>
+        Built with React and D3 [11]. Every colour set was checked with a colour-vision-deficiency simulator: one hue per life stage (gold, green, pink, violet),
+        and an orange to blue diverging scale where orange means <em>earlier</em> or <em>warmer</em> and blue means later or cooler.
+        Orange and blue are kept out of the stage colours so they only ever mean direction.</p>
 
       <h3>References</h3>
       <ol className="refs">

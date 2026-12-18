@@ -11,11 +11,11 @@ const SECTIONS = [
   { id: 'about', label: 'Notes and sources' },
 ];
 
-/** Small floating table of contents, bottom right. Collapsed by default. */
+// the "Sections" menu in the bottom right
 export default function SectionNav() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState('top');
-  const lockUntil = useRef(0);   // after a click, keep the clicked item highlighted while the page scrolls
+  const lockUntil = useRef(0);   // don't change the highlight while scrolling to a clicked section
 
   // track which section is on screen
   useEffect(() => {

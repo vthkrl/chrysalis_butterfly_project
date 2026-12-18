@@ -1,23 +1,16 @@
-"""Build the JSON files the Chrysalis web app loads.
+"""Builds the json files the app loads (app/public/data) from data/raw.
 
-Inputs : data/raw/inat.json, data/raw/climate.json, data/raw/leptraits_consensus.csv
-Outputs: app/public/data/summary.json        all species, traits, calendars, metrics, climate
-         app/public/data/species/<id>.json  per-year x band x stage calendars + per-year metrics
-         app/public/data/effort.json        all-butterfly baseline (observer effort)
-
-Method notes
-- Weekly iNat histogram bins (week start dates) are mapped to week-of-year 0..51 using
-  the mid-week date. Week 52 (the last 1-2 days of the year) folds into week 51.
-- Phenology metrics per (species, stage, band, year): the 10th / 50th / 90th percentile
-  day-of-year of observations ("onset", "peak/median", "end"), from the cumulative
-  weekly distribution with linear interpolation. Requires n >= MIN_N observations.
-- Effort correction: weekly species counts divided by weekly counts of ALL butterflies
-  (same stage, band and year), which removes seasonal swings in observer activity.
-- Climate: ERA5 daily mean temperature averaged across sample points in each band.
-  Spring = Mar-May mean; anomaly vs the 1991-2020 baseline.
-- Sensitivity (days per degC) and trend (days per decade): ordinary least squares on
-  band-centred values (band fixed effects), pooled across latitude bands, so a change
-  in where people observe does not masquerade as a change in timing.
+Rough method:
+- iNat weekly bins are mapped to week of year 0-51 by their middle day; the
+  last day or two of the year goes into week 51
+- onset / median = day by which 10% / 50% of a year's records were made
+  (interpolated inside the week), only for years with MIN_N+ records
+- effort correction: species count / count of all butterflies, same stage,
+  band, week and year
+- spring temp = Mar-May mean per band, as an anomaly vs 1991-2020
+- sensitivity (days/degC) and trend (days/decade): OLS after subtracting
+  each band's mean, so a shift in where people observe doesn't show up as
+  a shift in timing
 """
 import datetime as dt
 import json
@@ -64,7 +57,7 @@ def ols(x, y):
     n = len(x)
     if n < MIN_YEARS or np.var(x) == 0:
         return None
-    b = float(np.sum(x * y) / np.sum(x * x))   # inputs already centred
+    b = float(np.sum(x * y) / np.sum(x * x))   # x and y are already centred
     resid = y - b * x
     dof = max(1, n - 2)
     se = float(math.sqrt(np.sum(resid ** 2) / dof / np.sum(x * x)))
@@ -72,7 +65,7 @@ def ols(x, y):
 
 
 def centred_regression(rows, xkey, ykey):
-    """rows: list of dicts with band, xkey, ykey. Centre within band then pool."""
+    # subtract each band's mean, then fit one line through all bands
     by = defaultdict(list)
     for r in rows:
         by[r["band"]].append(r)
@@ -87,7 +80,7 @@ def centred_regression(rows, xkey, ykey):
     return ols(xs, ys)
 
 
-# ---------------------------------------------------------------- climate
+# climate
 def build_climate():
     raw = json.loads((RAW / "climate.json").read_text(encoding="utf8"))
     out = {}
@@ -115,14 +108,14 @@ def build_climate():
     return out
 
 
-# ---------------------------------------------------------------- LepTraits
+# LepTraits
 def load_traits():
     lt = pd.read_csv(RAW / "leptraits_consensus.csv", low_memory=False)
     lt = lt.drop_duplicates("Species")
     return lt.set_index("Species")
 
 
-# Recent splits / name changes where iNaturalist and LepTraits disagree on the epithet.
+# names that changed recently, so iNat and LepTraits disagree
 MANUAL_SYNONYMS = {
     "Atalopedes huron": "Atalopedes campestris",      # split from A. campestris (2023)
     "Polites peckius": "Polites coras",               # older name in LepTraits
@@ -130,10 +123,9 @@ MANUAL_SYNONYMS = {
 }
 
 
-# Epithet matches that pass the genus check but are different species.
+# same epithet + family but a different species
 EPITHET_BLOCKLIST = {"Cecropterus nevada"}   # Nevada Cloudywing, not the Nevada Skipper (Hesperia nevada)
-# LepTraits genera that share an epithet with a North American species but are unrelated Old World taxa
-# (e.g. Boloria myrina vs Cethosia myrina, Colias gigantea vs Aporia gigantea).
+# Old World genera that gave false epithet matches (e.g. Cethosia myrina for Boloria myrina)
 NON_NEARCTIC_GENERA = {"Cethosia", "Euptera", "Aphnaeus", "Cepora", "Aporia", "Telipna", "Acraea", "Polyommatus"}
 
 
@@ -144,9 +136,8 @@ def match_traits(name, family, lt):
         return lt.loc[MANUAL_SYNONYMS[name]], "synonym"
     if name in EPITHET_BLOCKLIST:
         return None, None
-    # Taxonomy differs between iNat and LepTraits for some genera (e.g. Cupido / Everes):
-    # fall back to a unique match on the specific epithet within the same family. All such matches
-    # were reviewed by hand; genera that produced wrong (Old World) matches are excluded.
+    # some genera differ between iNat and LepTraits (Cupido / Everes etc.), so fall back
+    # to matching the epithet within the family. I checked these matches by hand.
     epithet = name.split()[-1]
     cand = lt[(lt.Family == family) & (lt.index.str.split().str[-1] == epithet)
               & ~(lt.index.str.split().str[0].isin(NON_NEARCTIC_GENERA))]
@@ -202,7 +193,7 @@ def strip_html(s, limit=600):
     return s
 
 
-# ---------------------------------------------------------------- main
+# main
 def main():
     inat = json.loads((RAW / "inat.json").read_text(encoding="utf8"))
     climate = build_climate()
@@ -226,8 +217,8 @@ def main():
     n_matched = {"exact": 0, "epithet": 0, "synonym": 0, None: 0}
     for sp in inat["species"]:
         tid = sp["id"]
-        # stages with < 10 records are skipped by the fetcher, so missing keys mean "no records";
-        # a species with no adult data at all has not been fetched yet (partial build).
+        # fetch_inat skips stages with < 10 records, so a missing key just means no records.
+        # no adult data at all = species not fetched yet
         if not any(f"{tid}|adult|{b}" in H for b in BK):
             continue
         t = inat["taxa"].get(str(tid)) or inat["taxa"].get(tid) or {}
@@ -238,7 +229,7 @@ def main():
 
         grid = {s: {b: to_grid(H.get(f"{tid}|{s}|{b}", {})) for b in BK} for s in SK}
 
-        # ---- per-year metrics, raw and effort-corrected
+        # per-year onset/median, raw and effort-corrected
         per_year = {}
         reg_rows = {m: {s: [] for s in SK} for m in ("raw", "corr")}
         adult_band_tot = {b: sum(a.sum() for a in grid["adult"][b].values()) for b in BK}
@@ -289,11 +280,10 @@ def main():
                         centred_regression(rr, "year", "q50")),
                 }
 
-        # ---- period calendars (all bands pooled), scaled 0-100 per stage
+        # calendars for all years / early / late, bands pooled, 0-100 per stage
         n_all_holder, n_early_holder, n_late_holder = {}, {}, {}
         def period_cal(y0, y1, corrected):
-            """Pooled calendar for a period, scaled 0-100. Corrected: per year, species counts / all-butterfly
-            counts (summed over bands), then summed over years."""
+            # corrected: divide by all-butterfly counts year by year, then add the years up
             cal, ns = {}, {}
             for s in SK:
                 v = np.zeros(52)
@@ -348,7 +338,7 @@ def main():
         }
         species_out.append(rec)
 
-        # ---- per-species detail file
+        # per-species file, loaded when a species is clicked
         detail = {"id": tid, "years": {}, "perYear": per_year}
         for s in SK:
             for b in BK:

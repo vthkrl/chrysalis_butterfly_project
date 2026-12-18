@@ -16,8 +16,7 @@ export default function App() {
   const [data, setData] = useState(null);
   const [effort, setEffort] = useState(null);
   const [error, setError] = useState(null);
-  const [theme, setTheme] = useState(() =>
-    window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const [theme, setTheme] = useState('light');   // dark was hard to read on the projector
   const [tip, setTip] = useState(null);
 
   // linked state

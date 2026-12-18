@@ -1,14 +1,12 @@
-"""Fetch iNaturalist data for Chrysalis.
+"""Downloads the iNaturalist data into data/raw/inat.json.
 
-Every response is cached on disk (data/cache/inat/<hash>.json), so the script
-is resumable: re-running it only requests what is missing.
-
-Steps
-  1. Top-N butterfly species by research-grade observations in the US + Canada.
-  2. Taxon details (photos, Wikipedia summary) in batches of 30.
-  3. A random sample of 200 observations per species -> latitude distribution.
-  4. Weekly observation histograms (2012-2025) per species x life stage x latitude band.
-  5. The same histograms for all butterflies (observer-effort baseline).
+Responses are cached in data/cache/inat, so if it stops you can just run it again.
+What it gets:
+  1. butterfly species with research-grade records in the US + Canada
+  2. taxon info (photo, wikipedia summary), 30 at a time
+  3. 200 random observations per species, for the latitude spread
+  4. weekly histograms 2012-2025 per species / life stage / latitude band
+  5. the same histograms for all butterflies (used for the effort correction)
 """
 import hashlib
 import json
@@ -59,7 +57,7 @@ def get(path, params):
             return data
         if r.status_code not in (429, 500, 502, 503, 504) and attempt > 3:
             raise RuntimeError(f"HTTP {r.status_code}: {path} {params}")
-        # 429 = rate limited. iNaturalist throttles heavy users for a while: wait patiently.
+        # 429 = rate limited, iNat can block you for a while so back off
         pause = min(900, 60 * 2 ** min(attempt - 1, 4))
         print(f"  HTTP {r.status_code} on {path} – waiting {pause}s (attempt {attempt})", file=sys.stderr, flush=True)
         time.sleep(pause)
@@ -127,7 +125,7 @@ def main():
     out["taxa"] = taxa
 
     # 3-5. per-species requests
-    # observer-effort baseline first, so effort correction is available as early as possible
+    # all-butterfly baseline first
     jobs = [("hist", PAPILIONOIDEA, st, b) for st in STAGES + [None] for b in BANDS]
     for tid in ids:
         jobs.append(("lat", tid, None, None))

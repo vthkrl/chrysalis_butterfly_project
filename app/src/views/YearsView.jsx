@@ -25,7 +25,7 @@ function weeklyFor(detail, effort, band, stage, year, mode, bandKeys) {
 export default function YearsView({ sp, detail, climate, meta, mode, stage, effort, P }) {
   const setTip = useTooltip();
   const [band, setBand] = useState('all');
-  const [which, setWhich] = useState(0); // 0 onset (10th pct), 1 peak (median)
+  const [which, setWhich] = useState(0); // 0 onset (10th pct), 1 median (50th pct)
   const [ref, { width }] = useSize();
   const years = range(meta.years[0], meta.years[1]);
   const bandKeys = meta.bands.map((b) => b.key);
@@ -53,7 +53,7 @@ export default function YearsView({ sp, detail, climate, meta, mode, stage, effo
   const pooledM = sp ? metric(sp, mode, stage, which === 0 ? 'sensOnset' : 'sensPeak') : null;
   const trendM = sp ? metric(sp, mode, stage, which === 0 ? 'trendOnset' : 'trendPeak') : null;
   const bandLabel = band === 'all' ? 'all latitudes' : meta.bands.find((b) => b.key === band).label;
-  const qName = which === 0 ? 'onset (10% of records)' : 'peak (median record)';
+  const qName = which === 0 ? 'onset (10% of records)' : 'median date (half of the records)';
 
   return (
     <div>
@@ -61,7 +61,8 @@ export default function YearsView({ sp, detail, climate, meta, mode, stage, effo
         <div>
           <h2>Year by year{sp && <>: <span className="who">{sp.common || sp.name}</span></>}</h2>
           <p className="desc">One row per year. The line follows the {qName}; the column on the right is how warm that spring
-            was. Underneath, the same dates against spring temperature. A line sloping down means earlier in warm years.</p>
+            was. Underneath, the same dates against spring temperature. A line sloping down means earlier in warm years.
+            {which === 1 && ' For species with several broods a year, the median date can fall in a quiet spell between broods.'}</p>
         </div>
         <div className="controls">
           <select value={band} onChange={(e) => setBand(e.target.value)} aria-label="Latitude band">
@@ -70,7 +71,7 @@ export default function YearsView({ sp, detail, climate, meta, mode, stage, effo
           </select>
           <span className="seg">
             <button aria-pressed={which === 0} onClick={() => setWhich(0)}>Onset</button>
-            <button aria-pressed={which === 1} onClick={() => setWhich(1)}>Peak</button>
+            <button aria-pressed={which === 1} onClick={() => setWhich(1)}>Median</button>
           </span>
         </div>
       </div>
@@ -93,9 +94,9 @@ export default function YearsView({ sp, detail, climate, meta, mode, stage, effo
                     {r.v ? r.v.map((t, w) => (
                       <rect key={w} className="cell" x={LABEL_W + w * cellW} y={1} width={Math.max(1, cellW - 1)} height={ROW - 2} fill={stageShade(P, stage, t)}
                         onPointerMove={(e) => setTip({ x: e.clientX, y: e.clientY, content: (
-                          <><div className="tv">{Math.round(t * 100)}% of {r.y} peak</div>
+                          <><div className="tv">{Math.round(t * 100)}% of {r.y} peak week</div>
                             <div className="tl"><span className="key" style={{ borderColor: P[stage] }} />{STAGE_SHORT[stage]} · {weekLabel(w)}, {r.y}</div>
-                            {r.q && <div className="tl">{r.y} onset {doyLabel(r.q[0])} · peak {doyLabel(r.q[1])}</div>}</>) })}
+                            {r.q && <div className="tl">{r.y} onset {doyLabel(r.q[0])} · median {doyLabel(r.q[1])}</div>}</>) })}
                         onPointerLeave={() => setTip(null)} />
                     )) : <rect x={LABEL_W} y={1} width={heatW} height={ROW - 2} fill="none" stroke={P.grid} />}
                     <rect x={LABEL_W + heatW + 8} y={1} width={46} height={ROW - 2} fill={r.t == null ? P.empty : tColor(r.t)} />
@@ -152,7 +153,7 @@ function TempScatter({ pts, fit, P, width, setTip, which, tColor }) {
       <line x1={x(0)} x2={x(0)} y1={m.t} y2={height - m.b} stroke={P.axis} />
       <text x={(m.l + width - m.r) / 2} y={height - 4} textAnchor="middle">Spring temperature relative to the 1991–2020 average, °C</text>
       <text x={12} y={(m.t + height - m.b) / 2} transform={`rotate(-90 12 ${(m.t + height - m.b) / 2})`} textAnchor="middle">
-        {which === 0 ? 'Onset date' : 'Peak date'}</text>
+        {which === 0 ? 'Onset date' : 'Median date'}</text>
       {fit && (
         <line x1={x.range()[0]} x2={x.range()[1]} stroke={P.ink2} strokeWidth={2} strokeLinecap="round"
           y1={y(fit.intercept + fit.slope * x.domain()[0])} y2={y(fit.intercept + fit.slope * x.domain()[1])} />

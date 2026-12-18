@@ -7,40 +7,39 @@ export const STAGE_SHORT = { egg: 'Egg', larva: 'Larva', pupa: 'Pupa', adult: 'A
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONTH_START_DOY = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
 
-/* Colour-vision-deficiency checked (validate_palette.js, all pairs):
-   stages light: all checks pass; stages dark: egg/larva deutan dE 6.5, allowed because strips are labelled and positional.
-   Diverging poles: vermillion vs blue (Okabe-Ito), protan dE ~22. */
+// stage colours stay away from orange/blue since those mean earlier/later.
+// checked both themes with a colour blindness simulator
 export const PALETTES = {
   light: {
     surface: '#f7f5ef', surface2: '#eeebe2', ink: '#1d1b17', ink2: '#4d4a43', muted: '#85817a', grid: '#e2ded3', axis: '#c6c1b4',
-    egg: '#a07230', larva: '#71a95c', pupa: '#30b9f1', adult: '#8770bf',
+    egg: '#c99a1e', larva: '#447f3a', pupa: '#cc5c9d', adult: '#6a4fb8',
     cool: '#0072b2', mid: '#e9e5da', warm: '#d55e00', empty: '#eeebe2', nodata: '#c6c1b4',
   },
   dark: {
     surface: '#1c1b18', surface2: '#26241f', ink: '#ece8de', ink2: '#c2bdb0', muted: '#8c877c', grid: '#2e2c27', axis: '#3d3a33',
-    egg: '#cf7a33', larva: '#52a15f', pupa: '#2c9adc', adult: '#8f6ef6',
+    egg: '#b58f2a', larva: '#37874a', pupa: '#d46aa6', adult: '#7c66e0',
     cool: '#3b8fd4', mid: '#3d3a33', warm: '#e8681a', empty: '#26241f', nodata: '#57534a',
   },
 };
 
-/** Three-stop diverging interpolator (cool -> neutral grey -> warm); callers map meaning onto it. */
+// blue -> grey -> orange
 export function divergingInterpolator(P) {
   return d3.piecewise(d3.interpolateLab, [P.cool, P.mid, P.warm]);
 }
 
-/** Phenology metrics: negative = earlier. Earlier is drawn warm (red), later cool (blue). */
+// negative = earlier, drawn orange. later = blue
 export function shiftColorScale(P, maxAbs) {
   const interp = divergingInterpolator(P);
   return (v) => (v == null || Number.isNaN(v) ? P.nodata : interp(0.5 - Math.max(-1, Math.min(1, v / maxAbs)) / 2));
 }
 
-/** Temperature anomaly: warm = red, cool = blue. */
+// temperature: warm = orange, cool = blue
 export function tempColorScale(P, maxAbs = 2) {
   const interp = divergingInterpolator(P);
   return (v) => (v == null ? P.nodata : interp(0.5 + Math.max(-1, Math.min(1, v / maxAbs)) / 2));
 }
 
-/** Blend stage color with the surface by intensity t (0..1): a one-hue sequential ramp. */
+// mix the stage colour with the background, t = 0..1
 export function stageShade(P, stage, t) {
   if (t <= 0) return P.empty;
   return d3.interpolateLab(P.empty, P[stage])(0.12 + 0.88 * Math.min(1, t));
@@ -49,11 +48,11 @@ export function stageShade(P, stage, t) {
 export const METRICS = {
   sensOnset: { label: 'Temperature sensitivity of onset', unit: 'days / °C', short: 'days per +1 °C spring', maxAbs: 10,
     help: 'How many days earlier (−) or later (+) the first 10% of observations arrive per +1 °C of spring (Mar–May) warmth.' },
-  sensPeak: { label: 'Temperature sensitivity of peak', unit: 'days / °C', short: 'days per +1 °C spring', maxAbs: 10,
+  sensPeak: { label: 'Temperature sensitivity of median date', unit: 'days / °C', short: 'days per +1 °C spring', maxAbs: 10,
     help: 'Shift of the median observation date per +1 °C of spring warmth.' },
   trendOnset: { label: 'Trend in onset, 2012–2025', unit: 'days / decade', short: 'days per decade', maxAbs: 20,
     help: 'Linear change in onset date across years.' },
-  trendPeak: { label: 'Trend in peak, 2012–2025', unit: 'days / decade', short: 'days per decade', maxAbs: 20,
+  trendPeak: { label: 'Trend in median date, 2012–2025', unit: 'days / decade', short: 'days per decade', maxAbs: 20,
     help: 'Linear change in the median observation date across years.' },
 };
 
@@ -76,7 +75,7 @@ export function fmtSigned(v, digits = 1) {
 }
 export const fmtInt = d3.format(',');
 
-/** Quantile day-of-year from 52 weekly weights (mirrors build_data.py). */
+// same as quantiles() in build_data.py
 export function weeklyQuantile(w, q) {
   const tot = d3.sum(w);
   if (!tot) return null;
@@ -112,7 +111,7 @@ export function hashUnit(id) {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-/** Measure an element's width. Returns a callback ref, so it keeps working when the element unmounts and remounts. */
+// width of an element. callback ref so it still works after a remount
 export function useSize() {
   const [node, setNode] = useState(null);
   const [size, setSize] = useState({ width: 600, height: 400 });
@@ -128,7 +127,7 @@ export function useSize() {
   return [setNode, size];
 }
 
-/** Sum a {year: [52]} map over selected years. */
+// add up {year: [52 weeks]} over the given years
 export function sumYears(map, years) {
   const out = new Array(52).fill(0);
   if (!map) return out;

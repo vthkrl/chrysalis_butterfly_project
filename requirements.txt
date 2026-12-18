@@ -1,0 +1,4 @@
+# Python data pipeline (pipeline/*.py). Tested with Python 3.13.
+pandas>=2.0
+numpy>=1.26
+requests>=2.31

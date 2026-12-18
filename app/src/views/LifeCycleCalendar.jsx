@@ -5,8 +5,9 @@ import { STAGE_KEYS, STAGE_SHORT, MONTHS, MONTH_START_DOY, stageShade, weekLabel
 import { useTooltip } from '../Tooltip.jsx';
 
 const LABEL_W = 210;
-const STRIP = 4, GAP = 1, ROW_PAD = 4;
+const STRIP = 8, GAP = 2, ROW_PAD = 8;
 const ROW_H = STAGE_KEYS.length * STRIP + (STAGE_KEYS.length - 1) * GAP + ROW_PAD * 2;
+const VIEW_MAX = 760;   // same as .calendar-scroll max-height
 
 function normSum(a) {
   const s = d3.sum(a);
@@ -60,31 +61,37 @@ export default function LifeCycleCalendar({ species, selectedId, hoverId, onSele
   }), [rows, period, mode]);
 
   const height = rows.length * ROW_H;
+  const viewH = Math.min(height, VIEW_MAX);
+  const [scrollTop, setScrollTop] = useState(0);
 
+  // only draw the rows on screen. with 726 rows the full canvas got too tall and came out blank
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
     const dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(width * dpr);
-    cv.height = Math.round(Math.max(1, height) * dpr);
+    cv.height = Math.round(Math.max(1, viewH) * dpr);
     cv.style.width = `${width}px`;
-    cv.style.height = `${height}px`;
+    cv.style.height = `${viewH}px`;
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    ctx.clearRect(0, 0, width, viewH);
     ctx.textBaseline = 'middle';
     // month gridlines
     ctx.fillStyle = P.grid;
-    for (const doy of MONTH_START_DOY) ctx.fillRect(LABEL_W + ((doy - 1) / 7) * cellW, 0, 1, height);
+    for (const doy of MONTH_START_DOY) ctx.fillRect(LABEL_W + ((doy - 1) / 7) * cellW, 0, 1, viewH);
 
-    rows.forEach(({ s }, i) => {
-      const y0 = i * ROW_H;
+    const first = Math.max(0, Math.floor(scrollTop / ROW_H));
+    const last = Math.min(rows.length - 1, Math.ceil((scrollTop + viewH) / ROW_H));
+    for (let i = first; i <= last; i++) {
+      const { s } = rows[i];
+      const y0 = i * ROW_H - scrollTop;
       const isSel = s.id === selectedId, isHov = s.id === hoverId;
       if (isSel || isHov) {
         ctx.fillStyle = P.surface2;
         ctx.fillRect(0, y0, width, ROW_H);
       }
-      ctx.font = `${isSel ? 700 : 400} 12px "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
+      ctx.font = `${isSel ? 700 : 400} 13px "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
       ctx.fillStyle = isSel ? P.ink : P.ink2;
       const label = s.common || s.name;
       ctx.fillText(label.length > 30 ? `${label.slice(0, 29)}…` : label, 6, y0 + ROW_H / 2);
@@ -103,7 +110,7 @@ export default function LifeCycleCalendar({ species, selectedId, hoverId, onSele
           ctx.fillRect(LABEL_W + w * cellW, sy, Math.max(1, cellW - 0.5), STRIP);
         }
       });
-      // field-guide flight period (LepTraits), drawn as a hairline just above the adult strip
+      // field guide flight months (LepTraits)
       if (showFlight && s.traits?.flightMonths) {
         const fy = y0 + ROW_PAD + 3 * (STRIP + GAP) + STRIP + 1;
         ctx.fillStyle = P.ink;
@@ -111,13 +118,13 @@ export default function LifeCycleCalendar({ species, selectedId, hoverId, onSele
           if (on !== 1) return;
           const a = LABEL_W + ((MONTH_START_DOY[mi] - 1) / 7) * cellW;
           const b = LABEL_W + ((mi === 11 ? 365 : MONTH_START_DOY[mi + 1] - 1) / 7) * cellW;
-          ctx.fillRect(a, fy, Math.max(1, b - a - 1), 1.2);
+          ctx.fillRect(a, fy, Math.max(1, b - a - 1), 1.6);
         });
       }
-    });
-  }, [rows, cellValues, width, height, cellW, selectedId, hoverId, P, period, showFlight]);
+    }
+  }, [rows, cellValues, width, viewH, scrollTop, cellW, selectedId, hoverId, P, period, showFlight]);
 
-  // scroll the selected species into view when it changes from another view
+  // scroll to the species when it's picked somewhere else
   useEffect(() => {
     const i = rows.findIndex((r) => r.s.id === selectedId);
     const el = scrollRef.current;
@@ -128,7 +135,7 @@ export default function LifeCycleCalendar({ species, selectedId, hoverId, onSele
 
   const hit = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const x = e.clientX - rect.left, y = e.clientY - rect.top + scrollTop;
     const i = Math.floor(y / ROW_H);
     if (i < 0 || i >= rows.length) return null;
     const inner = y - i * ROW_H - ROW_PAD;
@@ -222,11 +229,13 @@ export default function LifeCycleCalendar({ species, selectedId, hoverId, onSele
           ))}
           <text x={6} y={13} className="axis">{rows.length} species</text>
         </svg>
-        <div className="calendar-scroll" ref={scrollRef}>
+        <div className="calendar-scroll" ref={scrollRef} onScroll={(e) => { setScrollTop(e.currentTarget.scrollTop); setTip(null); }}>
           {rows.length ? (
-            <canvas ref={canvasRef} onPointerMove={onMove} onPointerLeave={() => { onHover(null); setTip(null); }}
-              onClick={(e) => { const h = hit(e); if (h) onSelect(h.row.s.id); }}
-              role="img" aria-label="Life-cycle calendar heat strips for each species" />
+            <div style={{ height }}>
+              <canvas ref={canvasRef} className="calendar-canvas" onPointerMove={onMove} onPointerLeave={() => { onHover(null); setTip(null); }}
+                onClick={(e) => { const h = hit(e); if (h) onSelect(h.row.s.id); }}
+                role="img" aria-label="Life-cycle calendar heat strips for each species" />
+            </div>
           ) : <div className="empty">No species match the filters.</div>}
         </div>
       </div>

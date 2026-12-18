@@ -120,7 +120,12 @@ export default function SpeciesCard({ sp, mode, stage, P, meta }) {
 
       {(sp.traitMatch === 'epithet' || sp.traitMatch === 'synonym') && <div className="note">Traits matched to LepTraits name <i>{t.lepName}</i> (taxonomic synonym).</div>}
       {!t && <div className="note">This species is not in LepTraits; trait fields are unavailable.</div>}
-      {sp.wiki && <p className="wiki">{sp.wiki}</p>}
+      {sp.wiki && (
+        <details className="wiki-more">
+          <summary>About this species</summary>
+          <p className="wiki">{sp.wiki}</p>
+        </details>
+      )}
       <div style={{ display: 'flex', gap: 16 }}>
         <a href={`https://www.inaturalist.org/taxa/${sp.id}`} target="_blank" rel="noreferrer">iNaturalist</a>
         {sp.wikiUrl && <a href={sp.wikiUrl} target="_blank" rel="noreferrer">Wikipedia</a>}

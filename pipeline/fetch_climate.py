@@ -1,6 +1,5 @@
-"""Fetch daily mean 2 m air temperature (ERA5 reanalysis, via the Open-Meteo
-historical archive API) for sample points in each latitude band, 1991-2025.
-Writes data/raw/climate.json: {band: {"dates": [...], "temps": [[point1...], ...]}}
+"""Daily mean temperature (ERA5, through the Open-Meteo archive API) for the
+sample points in each latitude band, 1991-2025. Saves data/raw/climate.json.
 """
 import json
 import time

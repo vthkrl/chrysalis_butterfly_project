@@ -5,9 +5,9 @@ import { STAGE_KEYS, STAGE_SHORT, MONTHS, MONTH_START_DOY, stageShade, weeklyQua
 import { useTooltip } from '../Tooltip.jsx';
 import MAP from '../../public/map/north_america.json';
 
-const LABEL_W = 150, STRIP = 9, GAP = 2, THRESH = 10, TOP = 22;
+const LABEL_W = 178, STRIP = 12, GAP = 2, THRESH = 10, TOP = 22, ROW_GAP = 30, THUMB_W = 82;
 
-/** Pool weekly counts over years; in effort-corrected mode each year's week is divided by all-butterfly effort. */
+// add up weekly counts over years (divided by the all-butterfly counts if corrected)
 export function pooled(detail, effort, band, stage, years, mode) {
   const out = new Array(52).fill(0);
   let n = 0;
@@ -30,15 +30,16 @@ export default function LatitudeView({ sp, detail, climate, meta, mode, effort, 
   const setTip = useTooltip();
   const [ref, { width }] = useSize();
   const bands = [...meta.bands].reverse();
-  const mapW = Math.max(200, width - LABEL_W - 8);
+  const mapW = Math.max(200, width - LABEL_W - 8);   // width of the week grid
   const cellW = mapW / 52;
   const bandH = STAGE_KEYS.length * (STRIP + GAP) - GAP;
-  // Scale-accurate map: equidistant cylindrical, so latitude is linear in y and the
-  // aspect ratio follows from the map bounds and its standard parallel.
+  const rowH = bandH + ROW_GAP;
+  const rowTop = (i) => TOP + ROW_GAP - 8 + i * rowH;
+  const height = TOP + bands.length * rowH + 4;
+  // small locator map per band. the map png is equidistant cylindrical so latitude is linear in y
   const kx = Math.cos((MAP.standardParallel * Math.PI) / 180);
-  const mapH = (mapW * (MAP.north - MAP.south)) / ((MAP.east - MAP.west) * kx);
-  const yLat = (lat) => TOP + ((MAP.north - Math.min(MAP.north, Math.max(MAP.south, lat))) / (MAP.north - MAP.south)) * mapH;
-  const height = TOP + mapH + 6;
+  const thumbH = (THUMB_W * (MAP.north - MAP.south)) / ((MAP.east - MAP.west) * kx);
+  const yThumb = (lat) => ((MAP.north - Math.min(MAP.north, Math.max(MAP.south, lat))) / (MAP.north - MAP.south)) * thumbH;
   const all = range(meta.years[0], meta.years[1]);
   const early = range(...meta.early), late = range(...meta.late);
 
@@ -65,16 +66,14 @@ export default function LatitudeView({ sp, detail, climate, meta, mode, effort, 
   }, [detail, effort, mode, climate]);
 
   const xDoy = (doy) => LABEL_W + ((doy - 1) / 7) * cellW;
-  const boundaries = [...new Set(meta.bands.flatMap((b) => [b.swlat, b.nelat]))]
-    .filter((l) => l > MAP.south && l < MAP.north);
 
   return (
     <div>
       <div className="card-head">
         <div>
           <h2>North to south{sp && <>: <span className="who">{sp.common || sp.name}</span></>}</h2>
-          <p className="desc">The same calendar split into four latitude bands, drawn over a map at true latitude, so each band sits
-            where it is on the continent. Open and filled circles mark the middle week in {meta.early.join('–')} and{' '}
+          <p className="desc">The same calendar split into four latitude bands, north at the top. The small map beside each band
+            shows which part of the continent it covers. Open and filled circles mark the middle week in {meta.early.join('–')} and{' '}
             {meta.late.join('–')}. The dashed line is the week a band usually reaches {THRESH} °C.</p>
         </div>
       </div>
@@ -85,45 +84,50 @@ export default function LatitudeView({ sp, detail, climate, meta, mode, effort, 
       </div>
       <div ref={ref}>
         {!model ? <div className="empty">{sp ? 'Loading…' : 'Select a species.'}</div> : (
-          <svg width={width} height={height} role="img" aria-label="Life-cycle calendar by latitude band over a map of North America">
-            <image href={`map/north_america_${theme}.png`} x={LABEL_W} y={TOP} width={mapW} height={mapH}
-              preserveAspectRatio="none" opacity={0.95} />
+          <svg width={width} height={height} role="img" aria-label="Life-cycle calendar by latitude band, months left to right">
             {MONTHS.map((mo, i) => (
               <g key={mo}>
-                <line x1={xDoy(MONTH_START_DOY[i])} x2={xDoy(MONTH_START_DOY[i])} y1={TOP - 4} y2={TOP + mapH}
-                  stroke={P.ink} strokeOpacity={0.07} />
+                <line x1={xDoy(MONTH_START_DOY[i])} x2={xDoy(MONTH_START_DOY[i])} y1={TOP - 4} y2={height - 2}
+                  stroke={P.ink} strokeOpacity={0.08} />
                 <text x={xDoy(MONTH_START_DOY[i]) + 3} y={12} className="axis">{mo}</text>
               </g>
             ))}
-            {boundaries.map((lat) => (
-              <g key={lat}>
-                <line x1={0} x2={LABEL_W + mapW} y1={yLat(lat)} y2={yLat(lat)} stroke={P.ink2} strokeOpacity={0.55} />
-                <text x={LABEL_W - 6} y={yLat(lat) - 4} textAnchor="end" className="axis" style={{ fontSize: 10.5 }}>{lat}°N</text>
-              </g>
-            ))}
-            <rect x={LABEL_W} y={TOP} width={mapW} height={mapH} fill="none" stroke={P.axis} />
-            {model.map((band) => {
-              const top = yLat(band.b.nelat), bot = yLat(band.b.swlat);
-              const y0 = (top + bot) / 2 - bandH / 2;
+            {model.map((band, bi) => {
+              const y0 = rowTop(bi);
               const adult = band.stages[3];
+              const ty = y0 + bandH / 2 - thumbH / 2;
+              const hiTop = yThumb(band.b.nelat), hiBot = yThumb(band.b.swlat);
+              const clipId = `thumb-${band.b.key}`;
               return (
                 <g key={band.b.key}>
-                  <g transform={`translate(0,${top + 4})`}>
-                    <text x={0} y={11} className="title-text">{band.b.label.split(' (')[0]}</text>
-                    <text x={0} y={25} className="axis">{fmtInt(adult.n)} adult records</text>
+                  <g transform={`translate(1,${ty})`} pointerEvents="none">
+                    <clipPath id={clipId}><rect width={THUMB_W} height={thumbH} rx={2} /></clipPath>
+                    <g clipPath={`url(#${clipId})`}>
+                      <rect width={THUMB_W} height={thumbH} fill={P.surface} />
+                      <image href={`map/north_america_${theme}.png`} width={THUMB_W} height={thumbH} preserveAspectRatio="none"
+                        style={{ filter: theme === 'dark' ? 'brightness(1.6) contrast(1.4)' : 'brightness(0.82) contrast(1.9)' }} />
+                      <rect y={hiTop} width={THUMB_W} height={hiBot - hiTop} fill={P.adult} opacity={0.35} />
+                    </g>
+                    <rect y={hiTop} width={THUMB_W} height={hiBot - hiTop} fill="none" stroke={P.ink} strokeWidth={1.2} />
+                    <rect width={THUMB_W} height={thumbH} fill="none" stroke={P.axis} />
+                  </g>
+                  <g transform={`translate(${THUMB_W + 10},${y0 + bandH / 2 - 8})`}>
+                    <text x={0} y={0} className="title-text">{band.b.label.split(' (')[0]}</text>
+                    <text x={0} y={15} className="axis">{band.b.swlat}°{band.b.nelat < 60 ? `–${band.b.nelat}°N` : 'N+'}</text>
+                    <text x={0} y={29} className="axis">{fmtInt(adult.n)} adults</text>
                   </g>
                   <g transform={`translate(0,${y0})`}>
                     {band.stages.map((st, si) => {
                       const sy = si * (STRIP + GAP);
                       return (
                         <g key={st.k}>
-                          <rect x={LABEL_W} y={sy} width={mapW} height={STRIP} fill={P.surface} opacity={0.55} />
+                          <rect x={LABEL_W} y={sy} width={mapW} height={STRIP} fill={P.surface2} />
                           {st.v ? st.v.map((t, w) => (t > 0 ? (
                             <rect key={w} className="cell" x={LABEL_W + w * cellW} y={sy} width={Math.max(1, cellW - 1)} height={STRIP}
                               fill={stageShade(P, st.k, t)}
                               onPointerMove={(e) => setTip({ x: e.clientX, y: e.clientY, content: (
                                 <>
-                                  <div className="tv">{Math.round(t * 100)}% of peak</div>
+                                  <div className="tv">{Math.round(t * 100)}% of peak week</div>
                                   <div className="tl"><span className="key" style={{ borderColor: P[st.k] }} />{STAGE_SHORT[st.k]} · {weekLabel(w)}</div>
                                   <div className="tl">{band.b.label} · normal temperature {band.clim[w]?.toFixed(1)} °C</div>
                                 </>) })}
@@ -152,8 +156,8 @@ export default function LatitudeView({ sp, detail, climate, meta, mode, effort, 
       {model && (
         <div className="note">
           {mode === 'corr' ? 'Counts divided by all butterfly records in the same band, week and year.' : 'Raw counts.'} Strips with fewer
-          than 10 records are left empty. Map: Natural Earth, equidistant cylindrical projection, {MAP.south}–{MAP.north}°N to scale
-          (the northern band continues past the map edge). Up and down is latitude; left to right is longitude on the map but weeks on the strips.
+          than 10 records are left empty. Locator maps: Natural Earth, equidistant cylindrical projection, {MAP.south}–{MAP.north}°N
+          (the northern band continues past the map edge).
         </div>
       )}
     </div>

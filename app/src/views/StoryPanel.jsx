@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import * as d3 from 'd3';
 import { metric, fmtSigned, shiftColorScale, tempColorScale, useSize, STAGE_SHORT } from '../lib.js';
 import { useTooltip } from '../Tooltip.jsx';
@@ -12,8 +13,14 @@ export default function StoryPanel({ data, species, mode, stage, P }) {
   const med = slopes.length ? d3.median(slopes) : null;
   const pctEarlier = slopes.length ? (100 * slopes.filter((v) => v < 0).length) / slopes.length : null;
   const sig = vals.filter((d) => d.m.slope + 1.96 * d.m.se < 0).length;
-  const trends = species.map((s) => metric(s, mode, stage, 'trendOnset')).filter((m) => m && m.n >= meta.minYears);
-  const medTrend = trends.length ? d3.median(trends, (m) => m.slope) : null;
+  const sigLater = vals.filter((d) => d.m.slope - 1.96 * d.m.se > 0).length;
+  const medTrendOf = (md) => d3.median(species.map((s) => metric(s, md, stage, 'trendOnset'))
+    .filter((m) => m && m.n >= meta.minYears), (m) => m.slope) ?? null;
+  const medTrend = medTrendOf(mode);
+  const medTrendOther = medTrendOf(mode === 'corr' ? 'raw' : 'corr');
+  const ci = useMemo(() => bootstrap(slopes), [slopes.join(',')]);
+  // at 95%, about 2.5% would come out significant each way by chance
+  const chance = Math.round(slopes.length * 0.025);
 
   const noun = { egg: 'eggs', larva: 'caterpillars', pupa: 'chrysalises', adult: 'adults' }[stage];
   const dir = med != null && med <= 0 ? 'earlier' : 'later';
@@ -25,21 +32,55 @@ export default function StoryPanel({ data, species, mode, stage, P }) {
           <p>There are not enough records of {noun} to measure a response to spring temperature.</p>
         ) : (
           <p>
-            In years with a warmer spring, the first {noun} turn up {dir === 'earlier' ? 'sooner' : 'later'}. Across the <span className="n">{slopes.length}</span> species
-            with enough records, they appeared a median of <span className="n">{Math.abs(med).toFixed(1)} days {dir}</span> for each
-            extra degree of March to May warmth. <span className="n">{pctEarlier.toFixed(0)}%</span> of species moved earlier,
-            {' '}{sig} of them by a clear margin.
+            In years with a warmer spring, the first {noun} turn up {dir === 'earlier' ? 'sooner' : 'later'}. Of the {species.length} species
+            shown, <span className="n">{slopes.length}</span> have enough records year by year to measure this. Across them, {noun} appeared a
+            median of <span className="n">{Math.abs(med).toFixed(1)} days {dir}</span> for each extra degree of March to May warmth
+            {ci && <span className="ci"> (95% interval {fmtRange(ci.med, dir)})</span>}.
+            {' '}<span className="n">{pctEarlier.toFixed(0)}%</span> of those species moved earlier
+            {ci && <span className="ci"> ({ci.pct[0].toFixed(0)}–{ci.pct[1].toFixed(0)}%)</span>}. {sig} moved clearly earlier
+            and {sigLater} clearly later, where chance alone would give about {chance} each way.
           </p>
         )}
         <div className="aside">
-          “First” means the date by which 10% of a year’s records were made. Compared within latitude bands, {meta.years[0]} to {meta.years[1]}.
-          Median trend over those years: {fmtSigned(medTrend)} days per decade.
+          “First” is the date by which 10% of a year’s records were made, compared within latitude bands, {meta.years[0]}–{meta.years[1]}.
+          “Enough records” is at least {meta.minYears} band-years with {meta.minN}+ records; other species show grey.
+          Intervals: species resampled 1,000 times. Median trend: {fmtSigned(medTrend)} days per decade.
+        </div>
+        <div className="aside bias">
+          <b>Observer bias.</b> iNaturalist observers grew sharply over these years and go out more on warm days.{' '}
+          {mode === 'corr'
+            ? <>So counts are divided by all butterfly records from the same band, week and year. Uncorrected, the median trend
+              is {fmtSigned(medTrendOther)} days per decade: same direction, smaller.</>
+            : <>Counts are raw here; with the effort correction the median trend is {fmtSigned(medTrendOther)} days per decade.</>}
         </div>
       </div>
         <SensitivityHistogram vals={vals} P={P} setTip={setTip} />
         <SpringAnomalies climate={data.climate} meta={meta} P={P} setTip={setTip} />
     </section>
   );
+}
+
+// resample species 1000x for 95% intervals on the median and % earlier (seeded so it doesn't jump around)
+function bootstrap(slopes, reps = 1000) {
+  const n = slopes.length;
+  if (n < 10) return null;
+  const rand = d3.randomLcg(42);
+  const meds = [], pcts = [];
+  const s = new Array(n);
+  for (let r = 0; r < reps; r++) {
+    let neg = 0;
+    for (let i = 0; i < n; i++) { s[i] = slopes[Math.floor(rand() * n)]; if (s[i] < 0) neg++; }
+    meds.push(d3.median(s)); pcts.push((100 * neg) / n);
+  }
+  const q = (a) => { a.sort(d3.ascending); return [d3.quantile(a, 0.025), d3.quantile(a, 0.975)]; };
+  return { med: q(meds), pct: q(pcts) };
+}
+
+function fmtRange([lo, hi], dir) {
+  // flip sign so it matches the sentence ("2.5 days earlier")
+  const a = dir === 'earlier' ? [-hi, -lo] : [lo, hi];
+  if (a[0] < 0) return `${fmtSigned(-a[0])} ${dir === 'earlier' ? 'later' : 'earlier'} to ${a[1].toFixed(1)} days ${dir}`;
+  return `${a[0].toFixed(1)}–${a[1].toFixed(1)} days`;
 }
 
 function SensitivityHistogram({ vals, P, setTip }) {

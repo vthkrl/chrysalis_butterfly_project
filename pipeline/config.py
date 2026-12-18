@@ -1,4 +1,4 @@
-"""Shared configuration for the Chrysalis data pipeline."""
+"""Settings shared by the pipeline scripts."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -8,7 +8,7 @@ OUT = ROOT / "app" / "public" / "data"
 
 INAT = "https://api.inaturalist.org/v1"
 USER_AGENT = "chrysalis-infoviz-course-project (educational, non-commercial)"
-REQUEST_DELAY_S = 1.5            # iNaturalist asks for <= ~60 requests / minute; stay well under
+REQUEST_DELAY_S = 1.5            # iNat limit is ~60 requests/min
 
 PAPILIONOIDEA = 47224           # all butterflies
 PLACES = "1,6712"               # United States + Canada

@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 export const TooltipContext = createContext(() => {});
 export const useTooltip = () => useContext(TooltipContext);
 
-/** tip = { x, y, content } in client coordinates. React escapes all text content. */
+// tip = { x, y, content }, x/y are clientX/clientY
 export default function Tooltip({ tip }) {
   if (!tip) return null;
   const pad = 14;
